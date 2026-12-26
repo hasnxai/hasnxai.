@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HASNXAI: AI video studio</title>
+<meta name="description" content="Type a story idea and get a short AI cartoon video.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d1020;--panel:#171b33;--line:#2e3459;--ink:#f3f1ff;--mute:#aeb0d0;--gold:#ffc857;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 70% -10%,#3a2a6b,var(--bg) 60%) fixed;color:var(--ink);font:500 16px/1.55 "Bricolage Grotesque",system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:24px 16px;display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+h1{background:linear-gradient(100deg,#fff 30%,var(--gold),#b59bff);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.02em;font-size:clamp(2.8rem,9vw,4.6rem);line-height:1;margin:0 0 12px;font-weight:800}
+p{color:var(--mute);margin:8px 0}
+label{display:block;margin:16px 0 6px}
+textarea,select,input{width:100%;padding:12px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.row{display:flex;gap:10px}.row>*{flex:1;min-width:0}
+button,.btn{display:block;width:100%;margin-top:16px;padding:14px;border:0;border-radius:10px;background:var(--gold);color:#1b1230;font:800 1.05rem "Bricolage Grotesque",system-ui;text-align:center;text-decoration:none;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+.screen{aspect-ratio:9/16;max-width:340px;margin:auto;border:1px solid var(--line);border-radius:18px;background:#000;overflow:hidden;display:grid;place-items:center;text-align:center;box-shadow:0 0 80px #6b4cff55}
+.screen video{width:100%;height:100%;object-fit:contain}.screen p{padding:24px}
+[hidden]{display:none!important}
+.wide{grid-column:1/-1}iframe{width:100%;height:900px;border:1px solid var(--line);border-radius:14px;background:#fff}
+video{max-width:340px;width:100%;display:block;margin:12px auto;border-radius:14px}
+nav{display:flex;flex-wrap:wrap;gap:20px;max-width:1000px;margin:auto;padding:16px;border-bottom:1px solid var(--line)}
+nav b{margin-right:auto;font-size:1.3rem;font-weight:800}nav a{color:var(--mute);text-decoration:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px}
+.stage{aspect-ratio:9/16;max-width:320px;margin:16px auto;background:#000;border:1px solid var(--line);border-radius:18px;display:grid;place-items:center;overflow:hidden}
+.stage>*{grid-area:1/1}.stage video{width:100%;height:100%;margin:0;object-fit:contain}
+.stage p{padding:24px;text-align:center}.stage:has(video:not([hidden])) p{display:none}
+summary{cursor:pointer;padding:10px 0}
+</style></head><body><nav><b>HASNXAI</b><a href="#studio">Create</a><a href="#plans">Plans</a><a href="#help">Questions</a></nav><main>
+<section class="wide"><h1>HASNXAI</h1><p>Write your story. Get your video.</p></section>
+<section id="login" class="wide" hidden>
+<label for="email">Email</label><input id="email" type="email" autocomplete="email">
+<label for="pass">Password (at least 6 characters)</label><input id="pass" type="password" autocomplete="current-password">
+<div class="row"><button id="in">Log in</button><button id="up">Create free account</button></div>
+<p id="authmsg" role="status">We use your email only for your account.</p>
+</section>
+<section class="wide" id="studio">
+<p id="who"></p><button id="out" hidden>Log out</button>
+<label for="hero">Main character</label><input id="hero" placeholder="a 10-year-old boy with black hair and a yellow raincoat">
+<label for="idea">Your story (one scene per line, 5 seconds each, up to 12)</label>
+<textarea id="idea" rows="6" placeholder="He rides a red bicycle along a rainy street"></textarea>
+<button id="go">Create video</button><p id="msg" role="status">Free use has a daily limit.</p>
+<div class="stage"><p>Your video will appear here.</p><video id="vid" controls playsinline hidden></video></div>
+<a class="btn" id="dl" hidden>Download video</a>
+<p>Powered by LTX-Video.</p>
+</section>
+<section class="card" id="plans"><h2>Free</h2><p>Available now, with a daily limit set by the video engine. Short clips work best.</p></section>
+<section class="card"><h2>Monthly plans</h2><p>Planned for the future. They are not on sale, and we do not take any payments today.</p></section>
+<section class="wide" id="help"><h2>Questions</h2>
+<details><summary>How long can a video be?</summary><p>Each scene is 5 seconds. Longer videos need more scenes and may reach the daily limit.</p></details>
+<details><summary>Where is my story sent?</summary><p>Your scene text is sent to the LTX-Video engine on Hugging Face to make the video. Do not type private information.</p></details>
+<details><summary>Why did my video stop?</summary><p>The free engine can be busy, or your daily allowance may be used up. Try again later.</p></details>
+</section></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+// Paste your Firebase web config here to turn on email login.
+const firebaseConfig = null;
+
+const $=id=>document.getElementById(id);
+if(firebaseConfig&&window.firebase){
+  firebase.initializeApp(firebaseConfig);
+  const auth=firebase.auth();
+  $('login').hidden=false;$('studio').hidden=true;
+  auth.onAuthStateChanged(u=>{$('login').hidden=!!u;$('studio').hidden=!u;$('out').hidden=!u;$('who').textContent=u?'Logged in as '+u.email:''});
+  const act=fn=>()=>auth[fn]($('email').value.trim(),$('pass').value).catch(e=>$('authmsg').textContent=e.message);
+  $('in').onclick=act('signInWithEmailAndPassword');
+  $('up').onclick=act('createUserWithEmailAndPassword');
+  $('out').onclick=()=>auth.signOut();
+}
+const say=t=>$('msg').textContent=t;
+let clips=[],key='';
+function show(blob){const u=URL.createObjectURL(blob);$('vid').src=$('dl').href=u;$('vid').hidden=$('dl').hidden=false;
+  $('dl').download='hasnxai.'+(blob.type.includes('mp4')?'mp4':'webm')}
+async function join(){
+  const c=document.createElement('canvas'),x=c.getContext('2d'),v=document.createElement('video');
+  v.muted=true;v.playsInline=true;c.width=512;c.height=896;
+  const type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  const rec=new MediaRecorder(c.captureStream(30),type?{mimeType:type}:{}),parts=[];
+  rec.ondataavailable=e=>parts.push(e.data);
+  for(const clip of clips){
+    v.src=URL.createObjectURL(clip);await v.play();
+    if(rec.state==='inactive')rec.start();else rec.resume();
+    await new Promise((ok,no)=>{v.onerror=no;(function draw(){x.drawImage(v,0,0,c.width,c.height);v.ended?ok():requestAnimationFrame(draw)})()});
+    rec.pause();
+  }
+  await new Promise(r=>{rec.onstop=r;rec.stop()});
+  return new Blob(parts,{type:rec.mimeType});
+}
+$('go').onclick=async()=>{
+  if(window.self!==window.top){say('This preview cannot reach the video engine. Open your website link directly in Chrome.');return}
+  const scenes=$('idea').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,12);
+  if(!scenes.length){say('Write your story first.');return}
+  const hero=$('hero').value.trim(),now=JSON.stringify([hero,scenes]);
+  if(now!==key){clips=[];key=now}
+  $('go').disabled=true;$('vid').hidden=$('dl').hidden=true;
+  let step='loading the connector';
+  try{
+    say('Starting…');
+    const {Client}=await import('https://cdn.jsdelivr.net/npm/@gradio/client@1.15.3/dist/index.min.js');
+    step='connecting to the engine';
+    const app=await Client.connect('https://lightricks-ltx-video-distilled.hf.space',{events:['data','status']});
+    while(clips.length<scenes.length){
+      const n=clips.length,label=`Scene ${n+1} of ${scenes.length}`;
+      step='making scene '+(n+1);say(label+': making…');
+      const job=app.submit('/text_to_video',{
+        prompt:['high quality 3D animated cartoon, cinematic lighting',hero,scenes[n],'smooth natural motion'].filter(Boolean).join(', '),
+        negative_prompt:'blurry, distorted face, extra limbs, jittery, text, watermark',
+        input_image_filepath:null,input_video_filepath:null,
+        height_ui:896,width_ui:512,mode:'text-to-video',duration_ui:5,randomize_seed:true,improve_texture_flag:false});
+      let url;
+      for await(const m of job){
+        if(m.type==='status'){
+          if(m.stage==='error')throw new Error(m.message||'The engine refused the request.');
+          if(m.position>0)say(label+': waiting, position '+m.position);
+        }else if(m.type==='data'){const d=m.data[0];url=(d?.video||d)?.url;break}
+      }
+      if(!url)throw new Error('No video came back.');
+      step='downloading scene '+(n+1);
+      const res=await fetch(url);if(!res.ok)throw new Error('Download failed.');
+      clips.push(await res.blob());
+    }
+    step='joining the scenes';
+    if(clips.length>1){say('Joining your scenes. Keep this tab open.');show(await join())}else show(clips[0]);
+    say('Your video is ready.');
+  }catch(e){
+    if(clips.length)show(clips[0]);
+    say(`Stopped while ${step}: ${e?.message||e}. ${clips.length} of ${scenes.length} scenes finished.`+(clips.length?' The first one is shown below.':''));
+  }
+  $('go').disabled=false;
+};
+</script></body></html>
